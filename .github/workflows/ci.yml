@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Rust, WASM, Worker & Web E2E
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust 1.99.1 + wasm32 target
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.99.1
+          rustc --version
+          cargo --version
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            workers/signaling/package-lock.json
+
+      - name: Run native Rust tests (wisp-core + Golden READY)
+        run: cargo test --workspace --locked
+
+      - name: Verify zero getrandom in WASM dependency tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          tree="$(cargo tree -p wisp-wasm --target wasm32-unknown-unknown -e normal --locked)"
+          if printf '%s\n' "$tree" | grep -q "getrandom"; then
+            echo "ERROR: getrandom found in wasm32 dependency tree"
+            exit 1
+          fi
+
+      - name: Install wasm-pack & build WASM web target
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install -g wasm-pack@0.15.1
+          wasm-pack build crates/wisp-wasm --target web --out-dir ../../apps/web/src/wasm-pkg -- --locked
+
+      - name: Install web & worker dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm --prefix apps/web ci
+          npm --prefix workers/signaling ci
+
+      - name: Type-check Cloudflare Worker
+        run: npm --prefix workers/signaling run check
+
+      - name: Run Vitest unit & relay contract tests
+        run: npm --prefix apps/web run test:unit
+
+      - name: Type-check & build production PWA bundle
+        run: npm --prefix apps/web run build
+
+      - name: Install Playwright Chromium & run E2E P2P tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm --prefix apps/web exec -- playwright install --with-deps chromium
+          npm --prefix apps/web run test:e2e

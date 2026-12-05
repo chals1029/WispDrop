@@ -1,0 +1,30 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+build/
+.vite/
+.wrangler/
+
+# Rust / Cargo
+target/
+**/*.rs.bk
+apps/web/src/wasm-pkg/
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Verification & Temp
+.verify/
+test-results/
+screenshots/
+*.tmp
