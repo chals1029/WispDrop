@@ -3,6 +3,7 @@
   <h1>WispDrop</h1>
   <p><strong>Zero-cloud, browser-to-browser P2P verified file &amp; live clipboard beam powered by a pure Rust → WebAssembly engine.</strong></p>
   <p>
+    <a href="https://wispdrop-six.vercel.app"><img src="https://img.shields.io/badge/live%20app-wispdrop--six.vercel.app-10B981.svg" alt="Live App" /></a>
     <a href="https://github.com/chals1029/WispDrop/actions/workflows/ci.yml"><img src="https://github.com/chals1029/WispDrop/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black.svg" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/engine-Rust%20%2B%20WASM-black.svg" alt="Rust + WASM" />
