@@ -33,6 +33,9 @@ test("drives the full WispDrop UI across desktop and 390px mobile viewports and 
     baseURL,
     viewport: { width: 1440, height: 900 },
   });
+  // Keep direct pairing/transfer test focused without first-visit tour overlay.
+  await senderContext.addInitScript(() => window.localStorage.setItem("wispdrop-tour-done", "1"));
+  await receiverContext.addInitScript(() => window.localStorage.setItem("wispdrop-tour-done", "1"));
   // Exercise deterministic Blob download path independently of OS file picker.
   await receiverContext.addInitScript(() => Reflect.deleteProperty(window, "showSaveFilePicker"));
 
@@ -258,11 +261,25 @@ test("drives the full WispDrop UI across desktop and 390px mobile viewports and 
   );
 
   await expect(sender.getByTestId("telemetry-chunks")).toContainText("✓");
-  await sender.screenshot({ path: path.join(verifyDir, "desktop-dark-paired.png") });
 
-  // Verify zero horizontal overflow on 390px while paired with active transfer + clipboard entries
+  // Non-blocking GitHub Star prompt pops gracefully after first verified transfer / beam
+  const starToast = sender.getByTestId("star-prompt-toast");
+  await expect(starToast).toBeVisible({ timeout: 5_000 });
+  await expect(sender.getByTestId("star-prompt-github")).toHaveAttribute("href", "https://github.com/chals1029/WispDrop");
+  await expect(sender.getByTestId("star-prompt-github")).toHaveAttribute("rel", "noopener noreferrer");
+  await sender.screenshot({ path: path.join(verifyDir, "desktop-dark-star-toast.png") });
+
+  // Verify zero horizontal overflow on 390px while paired + star toast open
   await sender.setViewportSize({ width: 390, height: 844 });
   await assertNoHorizontalOverflow(sender);
+
+  await sender.getByTestId("star-prompt-dismiss").click();
+  await expect(starToast).toBeHidden();
+  expect(await sender.evaluate(() => window.localStorage.getItem("wispdrop-star-prompt-done"))).toBe("1");
+
+  // Capture clean paired desktop screenshot after dismissing star toast
+  await sender.setViewportSize({ width: 1440, height: 900 });
+  await sender.screenshot({ path: path.join(verifyDir, "desktop-dark-paired.png") });
 
   // Disconnect with retained transfer history, then generate a fresh pairing QR
   await sender.setViewportSize({ width: 1440, height: 900 });
@@ -281,6 +298,8 @@ test("drives the full WispDrop UI across desktop and 390px mobile viewports and 
 test("pairs via manual SDP fallback in the UI when signaling relay is unreachable and transfers a verified file", async ({ browser, baseURL }) => {
   const left = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
   const right = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
+  await left.addInitScript(() => window.localStorage.setItem("wispdrop-tour-done", "1"));
+  await right.addInitScript(() => window.localStorage.setItem("wispdrop-tour-done", "1"));
   await right.addInitScript(() => Reflect.deleteProperty(window, "showSaveFilePicker"));
   for (const context of [left, right]) {
     await context.routeWebSocket("ws://127.0.0.1:8787/**", ws => ws.close());
@@ -334,4 +353,132 @@ test("pairs via manual SDP fallback in the UI when signaling relay is unreachabl
 
   await left.close();
   await right.close();
+});
+
+test("runs the first-visit spotlight tour once, replays cleanly, and never blocks QR pair links", async ({ browser, baseURL }) => {
+  // 1. Fresh desktop context (no localStorage) auto-starts Step 1 / 5
+  const desktopContext = await browser.newContext({
+    baseURL,
+    viewport: { width: 1440, height: 900 },
+  });
+  const page = await desktopContext.newPage();
+
+  await page.goto("/");
+  await waitWasmReady(page);
+  await expect(page.getByTestId("tour-card")).toBeVisible();
+  await expect(page.getByTestId("tour-step-indicator")).toHaveText("1 / 5");
+  await expect(page.getByTestId("tour-card")).toContainText("Pair Instantly with Zero Cloud");
+  await expect(page.getByTestId("tour-back")).toBeDisabled();
+  await expect(page.getByTestId("tour-spotlight-ring")).toBeVisible();
+
+  // Wait for card entrance + zoom settle before checking alignment & capturing screenshot
+  await page.waitForTimeout(450);
+  const desktopBoxes = await page.evaluate(() => {
+    const qr = document.querySelector('[data-testid="qr-plate"]')!.getBoundingClientRect();
+    const ring = document.querySelector('[data-testid="tour-spotlight-ring"]')!.getBoundingClientRect();
+    const card = document.querySelector('[data-testid="tour-card"]')!.getBoundingClientRect();
+    return {
+      qrCenterY: qr.top + qr.height / 2,
+      ringCenterY: ring.top + ring.height / 2,
+      ringRight: ring.right,
+      cardLeft: card.left,
+      cardRight: card.right,
+      vw: window.innerWidth,
+    };
+  });
+  expect(Math.abs(desktopBoxes.qrCenterY - desktopBoxes.ringCenterY)).toBeLessThanOrEqual(2);
+  expect(desktopBoxes.cardLeft).toBeGreaterThanOrEqual(desktopBoxes.ringRight);
+  expect(desktopBoxes.cardRight).toBeLessThanOrEqual(desktopBoxes.vw);
+  await page.screenshot({ path: path.join(verifyDir, "desktop-dark-tour.png") });
+
+  // Capture a real pair link for the QR-link suppression check below
+  const pairLink = (await page.getByTestId("qr-plate").getAttribute("data-pair-link"))!;
+  expect(pairLink).toMatch(/#r=[A-Z2-7]{6}&k=/);
+
+  // Step through all 5 steps via Next
+  await page.getByTestId("tour-next").click();
+  await expect(page.getByTestId("tour-step-indicator")).toHaveText("2 / 5");
+  await expect(page.getByTestId("tour-card")).toContainText("Built-In QR Scanner & Paste Join");
+  await expect(page.getByTestId("tour-back")).toBeEnabled();
+
+  await page.getByTestId("tour-next").click();
+  await expect(page.getByTestId("tour-step-indicator")).toHaveText("3 / 5");
+  await expect(page.getByTestId("tour-card")).toContainText("Live Encrypted Clipboard Beam");
+
+  await page.getByTestId("tour-next").click();
+  await expect(page.getByTestId("tour-step-indicator")).toHaveText("4 / 5");
+  await expect(page.getByTestId("tour-card")).toContainText("Live Rust / WASM Telemetry");
+
+  await page.getByTestId("tour-next").click();
+  await expect(page.getByTestId("tour-step-indicator")).toHaveText("5 / 5");
+  await expect(page.getByTestId("tour-card")).toContainText("Inspect the Engine & Theme");
+  await expect(page.getByTestId("tour-next")).toContainText("Start Beaming");
+
+  // Finish tour -> closes & persists localStorage flag
+  await page.getByTestId("tour-next").click();
+  await expect(page.getByTestId("tour-card")).toBeHidden();
+  const tourDoneFlag = await page.evaluate(() => window.localStorage.getItem("wispdrop-tour-done"));
+  expect(tourDoneFlag).toBe("1");
+
+  // Reloading / does NOT auto-open the tour again
+  await page.reload();
+  await waitWasmReady(page);
+  await page.waitForTimeout(250);
+  await expect(page.getByTestId("tour-card")).toBeHidden();
+
+  // Replay button reopens cleanly and Escape closes + restores focus
+  await page.getByTestId("tour-replay-button").click();
+  await expect(page.getByTestId("tour-card")).toBeVisible();
+  await expect(page.getByTestId("tour-step-indicator")).toHaveText("1 / 5");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("tour-card")).toBeHidden();
+  await expect(page.getByTestId("tour-replay-button")).toBeFocused();
+
+  await desktopContext.close();
+
+  // 2. Fresh mobile 390x844 context auto-starts cleanly with zero horizontal overflow
+  const mobileContext = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+  });
+  const mobilePage = await mobileContext.newPage();
+
+  await mobilePage.goto("/");
+  await waitWasmReady(mobilePage);
+  await expect(mobilePage.getByTestId("tour-card")).toBeVisible();
+  await expect(mobilePage.getByTestId("tour-step-indicator")).toHaveText("1 / 5");
+  await mobilePage.waitForTimeout(450);
+  await assertNoHorizontalOverflow(mobilePage);
+  const mobileBoxes = await mobilePage.evaluate(() => {
+    const ring = document.querySelector('[data-testid="tour-spotlight-ring"]')!.getBoundingClientRect();
+    const card = document.querySelector('[data-testid="tour-card"]')!.getBoundingClientRect();
+    return {
+      ringBottom: ring.bottom,
+      cardTop: card.top,
+      cardBottom: card.bottom,
+      cardLeft: card.left,
+      cardRight: card.right,
+      vw: window.innerWidth,
+      vh: window.innerHeight,
+    };
+  });
+  expect(mobileBoxes.cardLeft).toBeGreaterThanOrEqual(0);
+  expect(mobileBoxes.cardRight).toBeLessThanOrEqual(mobileBoxes.vw);
+  expect(mobileBoxes.cardBottom).toBeLessThanOrEqual(mobileBoxes.vh);
+  expect(mobileBoxes.cardTop).toBeGreaterThanOrEqual(mobileBoxes.ringBottom);
+  await mobilePage.screenshot({ path: path.join(verifyDir, "mobile-dark-tour-390.png") });
+  await mobileContext.close();
+
+  // 3. Opening a QR pair link (#r=...&k=...) in a brand-new context NEVER auto-opens the tour
+  const qrContext = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+  });
+  const qrPage = await qrContext.newPage();
+
+  await qrPage.goto(pairLink);
+  await waitWasmReady(qrPage);
+  await qrPage.waitForTimeout(350);
+  await expect(qrPage.getByTestId("tour-card")).toBeHidden();
+  await qrContext.close();
 });

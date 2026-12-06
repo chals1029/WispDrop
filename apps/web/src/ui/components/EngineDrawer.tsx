@@ -217,8 +217,15 @@ export function EngineDrawer({
             </div>
           </dl>
 
-          <div className="mt-4 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-            <span>MIT License · Open Source</span>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+            <a
+              href="https://github.com/chals1029/WispDrop"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center underline decoration-[var(--border-strong)] underline-offset-4"
+            >
+              ★ Star on GitHub (MIT)
+            </a>
             <a
               href="/THIRD-PARTY-LICENSES.txt"
               target="_blank"

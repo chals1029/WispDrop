@@ -1,4 +1,4 @@
-import { Check, Copy, Cpu, Moon, Sun } from "lucide-react";
+import { Check, Copy, Cpu, HelpCircle, Moon, Sun } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 import type { SessionState } from "../../application/BeamSessionUseCase";
 import type { PipelineTelemetry } from "../../application/TelemetryTracker";
@@ -14,8 +14,10 @@ type TopBarProps = {
   theme: Theme;
   onToggleTheme: () => void;
   onOpenEngine: () => void;
+  onStartTour: () => void;
   onCopyRoom: (room: string) => Promise<boolean>;
   engineTriggerRef: RefObject<HTMLButtonElement | null>;
+  tourTriggerRef: RefObject<HTMLButtonElement | null>;
 };
 
 export function TopBar({
@@ -25,8 +27,10 @@ export function TopBar({
   theme,
   onToggleTheme,
   onOpenEngine,
+  onStartTour,
   onCopyRoom,
   engineTriggerRef,
+  tourTriggerRef,
 }: TopBarProps) {
   const [copiedRoom, setCopiedRoom] = useState(false);
 
@@ -78,6 +82,18 @@ export function TopBar({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            ref={tourTriggerRef}
+            type="button"
+            onClick={onStartTour}
+            data-testid="tour-replay-button"
+            aria-label="Start guided tour"
+            title="Guided tour"
+            className="btn-secondary pressable inline-flex w-[44px] items-center justify-center"
+          >
+            <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+
           <button
             ref={engineTriggerRef}
             type="button"

@@ -604,6 +604,43 @@ a,
 }
 
 /* ============================================================================
+   First-Visit Spotlight Tour: Subtle Target Zoom & Specular Cutout Ring
+   ============================================================================ */
+[data-tour-active="true"] {
+  animation: none !important;
+  transform: scale(1.018) translateZ(0) !important;
+  transform-origin: center center;
+  transition:
+    transform 320ms var(--ease-out),
+    box-shadow 320ms var(--ease-out);
+  will-change: transform;
+}
+
+.tour-spotlight-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  border: 1.5px solid var(--tour-ring-border);
+  box-shadow: var(--tour-ring-shadow);
+  will-change: transform, width, height;
+  animation: tour-ring-breathe 3.6s ease-in-out infinite alternate;
+}
+
+@keyframes tour-ring-breathe {
+  0% {
+    opacity: 0.88;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.tour-card-in {
+  animation: wisp-modal-in 210ms var(--ease-drawer) both;
+}
+
+/* ============================================================================
    Reduced Motion: Pause all infinite/ambient motion; keep gentle opacity fades
    ============================================================================ */
 @media (prefers-reduced-motion: reduce) {
@@ -612,10 +649,16 @@ a,
   .wisp-mark-veil,
   .qr-beacon-ring,
   .qr-scan-track,
+  .tour-spotlight-ring,
   .transfer-bar-active::after,
   .animate-pulse,
   .animate-spin {
     animation: none !important;
+  }
+
+  [data-tour-active="true"] {
+    transform: none !important;
+    transition-duration: 0.01ms !important;
   }
 
   .qr-scan-track {
@@ -633,6 +676,7 @@ a,
   .card-enter-3,
   .drawer-panel-in,
   .modal-panel-in,
+  .tour-card-in,
   .transfer-verified-badge {
     animation-name: wisp-fade-only !important;
     animation-duration: 140ms !important;

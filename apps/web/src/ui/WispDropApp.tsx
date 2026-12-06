@@ -1,10 +1,16 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { WispDropController } from "../application/useWispDropController";
 import { ClipboardBeamCard } from "./components/ClipboardBeamCard";
 import { DropWell } from "./components/DropWell";
 import { EngineDrawer } from "./components/EngineDrawer";
 import { ErrorBanner } from "./components/ErrorBanner";
+import {
+  hasStartedWithHash,
+  isTourDone,
+  OnboardingTour,
+} from "./components/OnboardingTour";
 import { PairingCard } from "./components/PairingCard";
+import { StarPromptToast } from "./components/StarPromptToast";
 import { TelemetryBar } from "./components/TelemetryBar";
 import { TopBar } from "./components/TopBar";
 import { TransferQueue } from "./components/TransferQueue";
@@ -14,11 +20,54 @@ import { useTheme } from "./hooks/useTheme";
 export function WispDropApp({ controller }: { controller: WispDropController }) {
   const { theme, toggleTheme } = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourRestoreFocus, setTourRestoreFocus] = useState(false);
   const [manualExpanded, setManualExpanded] = useState(false);
   const engineTriggerRef = useRef<HTMLButtonElement>(null);
+  const tourTriggerRef = useRef<HTMLButtonElement>(null);
+  const autoTourCheckedRef = useRef(false);
 
   const isPaired = controller.session.status === "paired";
   const showQueue = isPaired || controller.transfers.length > 0;
+  const hasCompletedAction =
+    controller.transfers.some(item => item.status === "verified") ||
+    controller.clipboardHistory.length > 0;
+
+  useEffect(() => {
+    if (autoTourCheckedRef.current) return;
+    if (hasStartedWithHash() || isTourDone()) {
+      autoTourCheckedRef.current = true;
+      return;
+    }
+    if (
+      controller.session.role === "responder" ||
+      controller.session.status === "paired" ||
+      controller.session.status === "connecting"
+    ) {
+      autoTourCheckedRef.current = true;
+      return;
+    }
+    if (
+      controller.telemetry.wasmStatus === "ready" &&
+      controller.session.role === "initiator" &&
+      Boolean(controller.pairLink)
+    ) {
+      autoTourCheckedRef.current = true;
+      setTourRestoreFocus(false);
+      setTourOpen(true);
+    }
+  }, [
+    controller.telemetry.wasmStatus,
+    controller.session.role,
+    controller.session.status,
+    controller.pairLink,
+  ]);
+
+  const handleStartTour = () => {
+    setDrawerOpen(false);
+    setTourRestoreFocus(true);
+    setTourOpen(true);
+  };
 
   const handleOpenManualFromError = () => {
     setManualExpanded(true);
@@ -49,8 +98,10 @@ export function WispDropApp({ controller }: { controller: WispDropController }) 
           theme={theme}
           onToggleTheme={toggleTheme}
           onOpenEngine={() => setDrawerOpen(true)}
+          onStartTour={handleStartTour}
           onCopyRoom={controller.copy}
           engineTriggerRef={engineTriggerRef}
+          tourTriggerRef={tourTriggerRef}
         />
 
         <main className="mx-auto mt-4 max-w-[1180px] px-4 sm:mt-6 sm:px-6">
@@ -140,6 +191,19 @@ export function WispDropApp({ controller }: { controller: WispDropController }) 
         engineInfo={controller.engineInfo}
         wasmStatus={controller.telemetry.wasmStatus}
         triggerRef={engineTriggerRef}
+      />
+
+      <OnboardingTour
+        open={tourOpen}
+        isPaired={isPaired}
+        onClose={() => setTourOpen(false)}
+        triggerRef={tourTriggerRef}
+        restoreFocusToTrigger={tourRestoreFocus}
+      />
+
+      <StarPromptToast
+        hasCompletedAction={hasCompletedAction}
+        suppressed={tourOpen || drawerOpen}
       />
     </div>
   );

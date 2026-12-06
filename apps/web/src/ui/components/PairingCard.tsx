@@ -176,40 +176,6 @@ export function PairingCard({
               <QrSvg value={pairLink} />
             </div>
           </div>
-
-          <div className="mt-4 flex w-full flex-col gap-2 min-[420px]:flex-row">
-            <button
-              type="button"
-              onClick={handleCopy}
-              data-testid="copy-pair-link"
-              className="btn-primary pressable inline-flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap px-4 text-[14px] font-medium"
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Copied Pair Link ✓</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Copy Pair Link</span>
-                </>
-              )}
-            </button>
-
-            {qrScannerSupported && (
-              <button
-                ref={scanButtonRef}
-                type="button"
-                onClick={() => setScannerOpen(true)}
-                data-testid="scan-qr-button"
-                className="btn-secondary pressable inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-4 text-[14px] font-medium"
-              >
-                <ScanLine className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Scan QR</span>
-              </button>
-            )}
-          </div>
         </div>
       ) : (
         <div className="glass-tile mt-5 flex flex-col items-center rounded-[14px] p-5 text-center">
@@ -242,47 +208,85 @@ export function PairingCard({
         </div>
       )}
 
-      <div className="my-5 flex items-center gap-3">
-        <div className="h-px flex-1" style={{ backgroundColor: "var(--border-hairline)" }} />
-        <span className="text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--text-muted)]">
-          or paste a pair link
-        </span>
-        <div className="h-px flex-1" style={{ backgroundColor: "var(--border-hairline)" }} />
-      </div>
+      <div data-testid="pairing-actions" className={pairLink && !isConnectingRelay ? "mt-4" : ""}>
+        {pairLink && !isConnectingRelay && (
+          <div className="flex w-full flex-col gap-2 min-[420px]:flex-row">
+            <button
+              type="button"
+              onClick={handleCopy}
+              data-testid="copy-pair-link"
+              className="btn-primary pressable inline-flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap px-4 text-[14px] font-medium"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Copied Pair Link ✓</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Copy Pair Link</span>
+                </>
+              )}
+            </button>
 
-      <form onSubmit={handleJoinSubmit} className="space-y-2">
-        <label htmlFor="join-pair-input" className="sr-only">
-          Pair link or #r=ROOM&amp;k=... fragment
-        </label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            id="join-pair-input"
-            data-testid="join-input"
-            type="text"
-            value={joinInput}
-            onChange={e => setJoinInput(e.target.value)}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="go"
-            placeholder="Paste pair link or #r=ROOM&k=…"
-            className="glass-input min-w-0 flex-1 rounded-[var(--radius-control)] px-3.5 py-2.5 font-mono-tabular text-[16px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            style={{ minHeight: "44px" }}
-          />
-          <button
-            type="submit"
-            disabled={joining || joinInput.trim().length === 0}
-            data-testid="join-button"
-            className="btn-primary pressable inline-flex items-center justify-center gap-1.5 px-5 text-[14px] font-medium shrink-0"
-          >
-            <span>{joining ? "Joining…" : "Join"}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
+            {qrScannerSupported && (
+              <button
+                ref={scanButtonRef}
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                data-testid="scan-qr-button"
+                className="btn-secondary pressable inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-4 text-[14px] font-medium"
+              >
+                <ScanLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Scan QR</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1" style={{ backgroundColor: "var(--border-hairline)" }} />
+          <span className="text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--text-muted)]">
+            or paste a pair link
+          </span>
+          <div className="h-px flex-1" style={{ backgroundColor: "var(--border-hairline)" }} />
         </div>
-        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
-          The 32-byte master key stays strictly in the URL #fragment — never sent in HTTP or WebSocket headers. Only the ephemeral 6-char room ID is used for signaling rendezvous.
-        </p>
-      </form>
+
+        <form onSubmit={handleJoinSubmit} className="space-y-2">
+          <label htmlFor="join-pair-input" className="sr-only">
+            Pair link or #r=ROOM&amp;k=... fragment
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="join-pair-input"
+              data-testid="join-input"
+              type="text"
+              value={joinInput}
+              onChange={e => setJoinInput(e.target.value)}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
+              placeholder="Paste pair link or #r=ROOM&k=…"
+              className="glass-input min-w-0 flex-1 rounded-[var(--radius-control)] px-3.5 py-2.5 font-mono-tabular text-[16px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              style={{ minHeight: "44px" }}
+            />
+            <button
+              type="submit"
+              disabled={joining || joinInput.trim().length === 0}
+              data-testid="join-button"
+              className="btn-primary pressable inline-flex items-center justify-center gap-1.5 px-5 text-[14px] font-medium shrink-0"
+            >
+              <span>{joining ? "Joining…" : "Join"}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
+            The 32-byte master key stays strictly in the URL #fragment — never sent in HTTP or WebSocket headers. Only the ephemeral 6-char room ID is used for signaling rendezvous.
+          </p>
+        </form>
+      </div>
 
       <div className="mt-4 pt-3" style={{ borderTop: "1px solid var(--border-hairline)" }}>
         <button
