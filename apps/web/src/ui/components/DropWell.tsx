@@ -2,6 +2,8 @@ import { FileUp, Plus, Unplug, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import type { SessionState } from "../../application/BeamSessionUseCase";
 import { formatRoute } from "../format";
+import { useGlassGlint } from "../hooks/useGlassGlint";
+import { GlassGlint } from "./GlassGlint";
 
 type DropWellProps = {
   session: SessionState;
@@ -18,6 +20,7 @@ export function DropWell({
 }: DropWellProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const { containerRef, rimRef, fillRef } = useGlassGlint<HTMLElement>();
 
   const isPaired = session.status === "paired";
 
@@ -33,7 +36,12 @@ export function DropWell({
       : "Peer Disconnected";
 
   return (
-    <section className="glass-surface stage-fade p-5 sm:p-6" aria-label="File transfer drop zone">
+    <section
+      ref={containerRef}
+      className="glass-surface stage-fade p-5 sm:p-6"
+      aria-label="File transfer drop zone"
+    >
+      <GlassGlint rimRef={rimRef} fillRef={fillRef} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
@@ -85,13 +93,13 @@ export function DropWell({
           setDragging(false);
           handleFiles(e.dataTransfer.files);
         }}
-        className="mt-4 flex min-h-[176px] flex-col items-center justify-center rounded-[12px] px-4 py-6 text-center transition-colors"
+        className="glass-tile mt-4 flex min-h-[176px] flex-col items-center justify-center rounded-[14px] px-4 py-6 text-center transition-[border-color,opacity,transform] duration-150"
         style={{
-          backgroundColor: dragging ? "var(--bg-glass-elevated)" : "var(--bg-surface-2)",
           border: dragging
             ? "1px solid var(--border-specular)"
             : "1px dashed var(--border-strong)",
           opacity: isPaired ? 1 : 0.6,
+          transform: dragging ? "scale(1.008)" : "scale(1)",
         }}
       >
         <input
@@ -108,13 +116,7 @@ export function DropWell({
           }}
         />
 
-        <div
-          className="flex h-10 w-10 items-center justify-center rounded-full"
-          style={{
-            backgroundColor: "var(--btn-secondary-bg)",
-            border: "1px solid var(--border-hairline)",
-          }}
-        >
+        <div className="glass-orb flex h-11 w-11 items-center justify-center rounded-full">
           {dragging ? (
             <Upload className="h-5 w-5 text-[var(--text-primary)]" aria-hidden="true" />
           ) : (

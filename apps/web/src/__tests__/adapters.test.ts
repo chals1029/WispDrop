@@ -1,11 +1,90 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BLOB_CAP, BrowserStorageAdapter, sanitizeFilename } from "../adapters/browserStorageAdapter";
 import { BrowserClipboardAdapter } from "../adapters/browserClipboardAdapter";
-import { extractFingerprint, LOW_WATER, waitForSendCapacity } from "../adapters/webrtcTransportAdapter";
+import { extractFingerprint, LOW_WATER, waitForSendCapacity, WebRtcTransportAdapter } from "../adapters/webrtcTransportAdapter";
 import { plaintextBudget } from "../application/BeamSessionUseCase";
 import { consumeLocationPairing, createPairing, formatPairing, parsePairing } from "../application/pairing";
 
 afterEach(() => vi.unstubAllGlobals());
+
+function setupDataChannel() {
+  const channel = Object.assign(new EventTarget(), { readyState: "open", close: vi.fn() });
+  vi.stubGlobal("RTCPeerConnection", class extends EventTarget {
+    createDataChannel() { return channel; }
+    close() {}
+  });
+  const transport = new WebRtcTransportAdapter("initiator");
+  const receive = (data: Blob | ArrayBuffer) => channel.dispatchEvent(new MessageEvent("message", { data }));
+  return { transport, receive };
+}
+
+describe("DataChannel inbound packets", () => {
+  it("keeps Blob and ArrayBuffer packets in arrival order while a Blob read is pending", async () => {
+    const { transport, receive } = setupDataChannel();
+    const first = new Blob([Uint8Array.of(1)]);
+    let resolveRead!: (buffer: ArrayBuffer) => void;
+    const delayedRead = new Promise<ArrayBuffer>(resolve => { resolveRead = resolve; });
+    const read = vi.spyOn(first, "arrayBuffer").mockReturnValue(delayedRead);
+
+    receive(first);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+    receive(Uint8Array.of(2).buffer);
+    receive(new Blob([Uint8Array.of(3)]));
+    resolveRead(Uint8Array.of(1).buffer);
+
+    for (const byte of [1, 2, 3]) {
+      await expect(transport.packets.next()).resolves.toEqual({ value: Uint8Array.of(byte), done: false });
+    }
+    transport.close();
+  });
+
+  it("rejects an oversized Blob before reading it", async () => {
+    const { transport, receive } = setupDataChannel();
+    const oversized = new Blob([new Uint8Array(transport.maxPacketBytes() + 1)]);
+    const read = vi.spyOn(oversized, "arrayBuffer");
+
+    receive(oversized);
+
+    expect(transport.closed.aborted).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+    await expect(transport.packets.next()).rejects.toThrow("Invalid or overflowing DataChannel packets");
+  });
+
+  it("rejects mixed packets that exceed the 2 MiB queue capacity", async () => {
+    const { transport, receive } = setupDataChannel();
+    const packet = new ArrayBuffer(transport.maxPacketBytes());
+    const packetsAtCapacity = 2 * 1024 * 1024 / packet.byteLength;
+
+    for (let index = 0; index < packetsAtCapacity; index++) receive(packet);
+    receive(new Blob([Uint8Array.of(1)]));
+
+    expect(transport.closed.aborted).toBe(true);
+    await expect(transport.packets.next()).rejects.toThrow("Invalid or overflowing DataChannel packets");
+  });
+
+  it("rejects synchronous overflow while a slow Blob conversion is still pending", async () => {
+    const { transport, receive } = setupDataChannel();
+    const slowBlob = new Blob([new Uint8Array(transport.maxPacketBytes())]);
+    let resolveRead!: (buffer: ArrayBuffer) => void;
+    const delayed = new Promise<ArrayBuffer>(resolve => { resolveRead = resolve; });
+    const read = vi.spyOn(slowBlob, "arrayBuffer").mockReturnValue(delayed);
+
+    receive(slowBlob);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+
+    const chunk = new ArrayBuffer(transport.maxPacketBytes());
+    const remainingSlots = 2 * 1024 * 1024 / chunk.byteLength - 1;
+    for (let index = 0; index < remainingSlots; index++) receive(chunk);
+    expect(transport.closed.aborted).toBe(false);
+
+    // One more byte while slowBlob is still unconverted must trip overflow synchronously.
+    receive(new Blob([Uint8Array.of(9)]));
+    expect(transport.closed.aborted).toBe(true);
+
+    resolveRead(new ArrayBuffer(transport.maxPacketBytes()));
+    await expect(transport.packets.next()).rejects.toThrow("Invalid or overflowing DataChannel packets");
+  });
+});
 
 describe("pairing", () => {
   const master = new Uint8Array(32);

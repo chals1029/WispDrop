@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { encode } from "uqr";
 import type { SessionState } from "../../application/BeamSessionUseCase";
 import { formatRoomCode } from "../format";
+import { useGlassGlint } from "../hooks/useGlassGlint";
+import { GlassGlint } from "./GlassGlint";
 import { ManualSdpPanel } from "./ManualSdpPanel";
 
 type PairingCardProps = {
@@ -62,6 +64,7 @@ export function PairingCard({
   const [joinInput, setJoinInput] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
   const [joining, setJoining] = useState(false);
+  const { containerRef, rimRef, fillRef } = useGlassGlint<HTMLElement>();
 
   useEffect(() => {
     if (!copiedLink) return;
@@ -91,10 +94,12 @@ export function PairingCard({
 
   return (
     <section
+      ref={containerRef}
       data-testid="pairing-card"
-      className="glass-surface stage-fade p-5 sm:p-6"
+      className="glass-surface card-enter-1 p-5 sm:p-6"
       aria-labelledby="pairing-heading"
     >
+      <GlassGlint rimRef={rimRef} fillRef={fillRef} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h1 id="pairing-heading" className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
@@ -112,13 +117,7 @@ export function PairingCard({
             </button>
           )}
         </div>
-        <span
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium tracking-[0.02em] text-[var(--text-secondary)]"
-          style={{
-            backgroundColor: "var(--btn-secondary-bg)",
-            border: "1px solid var(--border-hairline)",
-          }}
-        >
+        <span className="glass-pill inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium tracking-[0.02em] text-[var(--text-secondary)]">
           <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>Key in #fragment · Zero cloud storage</span>
         </span>
@@ -127,11 +126,8 @@ export function PairingCard({
       {isConnectingRelay ? (
         <div
           data-testid="connecting-overlay"
-          className="mt-5 flex flex-col items-center justify-center rounded-[12px] px-4 py-10 text-center"
-          style={{
-            backgroundColor: "var(--bg-surface-2)",
-            border: "1px solid var(--status-p2p-border)",
-          }}
+          className="glass-tile mt-5 flex flex-col items-center justify-center rounded-[14px] px-4 py-10 text-center"
+          style={{ borderColor: "var(--status-p2p-border)" }}
         >
           <span
             className="h-3 w-3 rounded-full animate-pulse"
@@ -156,13 +152,16 @@ export function PairingCard({
         </div>
       ) : pairLink ? (
         <div className="mt-5 flex flex-col items-center">
-          <div
-            data-testid="qr-plate"
-            data-pair-link={pairLink}
-            className="h-[184px] w-[184px] sm:h-[208px] sm:w-[208px] rounded-[12px] p-4 shadow-sm"
-            style={{ backgroundColor: "var(--qr-bg)", color: "var(--qr-fg)" }}
-          >
-            <QrSvg value={pairLink} />
+          <div className="qr-beacon-frame">
+            <div className="qr-beacon-ring" aria-hidden="true" />
+            <div
+              data-testid="qr-plate"
+              data-pair-link={pairLink}
+              className="relative z-10 h-[184px] w-[184px] sm:h-[208px] sm:w-[208px] rounded-[13px] p-4"
+              style={{ backgroundColor: "var(--qr-bg)", color: "var(--qr-fg)" }}
+            >
+              <QrSvg value={pairLink} />
+            </div>
           </div>
 
           <button
@@ -185,7 +184,7 @@ export function PairingCard({
           </button>
         </div>
       ) : (
-        <div className="mt-5 flex flex-col items-center rounded-[12px] p-5 text-center" style={{ backgroundColor: "var(--bg-surface-2)", border: "1px solid var(--border-hairline)" }}>
+        <div className="glass-tile mt-5 flex flex-col items-center rounded-[14px] p-5 text-center">
           <QrCode className="h-7 w-7 text-[var(--text-secondary)]" aria-hidden="true" />
           <p className="mt-2 text-[13px] text-[var(--text-secondary)]">
             Ready to start a new encrypted pairing room.
@@ -225,12 +224,8 @@ export function PairingCard({
             spellCheck={false}
             enterKeyHint="go"
             placeholder="Paste pair link or #r=ROOM&k=…"
-            className="min-w-0 flex-1 rounded-[var(--radius-control)] px-3.5 py-2.5 font-mono-tabular text-[16px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            style={{
-              backgroundColor: "var(--bg-surface-2)",
-              border: "1px solid var(--border-hairline)",
-              minHeight: "44px",
-            }}
+            className="glass-input min-w-0 flex-1 rounded-[var(--radius-control)] px-3.5 py-2.5 font-mono-tabular text-[16px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            style={{ minHeight: "44px" }}
           />
           <button
             type="submit"

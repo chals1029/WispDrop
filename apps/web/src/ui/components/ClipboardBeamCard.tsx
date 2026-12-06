@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import type { SessionStatus } from "../../application/BeamSessionUseCase";
 import type { ClipboardEntry } from "../../application/ClipboardBeamUseCase";
 import { formatTimestamp } from "../format";
+import { useGlassGlint } from "../hooks/useGlassGlint";
+import { GlassGlint } from "./GlassGlint";
 
 type ClipboardBeamCardProps = {
   sessionStatus: SessionStatus;
@@ -42,11 +44,7 @@ function ClipboardEntryRow({
     <article
       data-testid="clipboard-entry"
       data-direction={entry.direction}
-      className="rounded-[12px] p-3"
-      style={{
-        backgroundColor: "var(--bg-surface-2)",
-        border: "1px solid var(--border-hairline)",
-      }}
+      className="glass-tile rounded-[14px] p-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px]">
@@ -143,6 +141,7 @@ export function ClipboardBeamCard({
   const isOffline = sessionStatus === "offline" || sessionStatus === "integrity-error";
   const [isBeaming, setIsBeaming] = useState(false);
   const beamingRef = useRef(false);
+  const { containerRef, rimRef, fillRef } = useGlassGlint<HTMLElement>();
 
   const runBeam = async (fn: () => Promise<boolean>) => {
     if (beamingRef.current) return;
@@ -182,10 +181,12 @@ export function ClipboardBeamCard({
 
   return (
     <section
+      ref={containerRef}
       data-testid="clipboard-card"
-      className="glass-surface p-5"
+      className="glass-surface card-enter-2 p-5"
       aria-labelledby="clipboard-heading"
     >
+      <GlassGlint rimRef={rimRef} fillRef={fillRef} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
           id="clipboard-heading"
@@ -195,12 +196,16 @@ export function ClipboardBeamCard({
         </h2>
         <span
           data-testid="clipboard-status-chip"
-          className="rounded-full px-2.5 py-0.5 text-[11px] font-medium"
-          style={{
-            color: chip.color,
-            backgroundColor: chip.bg,
-            border: `1px solid ${chip.border}`,
-          }}
+          className={`${!isPaired && !isConnecting ? "glass-pill" : "rounded-full"} px-2.5 py-0.5 text-[11px] font-medium`}
+          style={
+            !isPaired && !isConnecting
+              ? { color: chip.color }
+              : {
+                  color: chip.color,
+                  backgroundColor: chip.bg,
+                  border: `1px solid ${chip.border}`,
+                }
+          }
         >
           {chip.label}
         </span>
@@ -247,11 +252,8 @@ export function ClipboardBeamCard({
                 ? "Connecting…"
                 : "Pair a device to beam text"
           }
-          className="w-full min-h-[84px] resize-y rounded-[var(--radius-control)] p-3 text-[16px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-60"
-          style={{
-            backgroundColor: "var(--bg-surface-2)",
-            border: overLimit ? "1px solid var(--status-error-border)" : "1px solid var(--border-hairline)",
-          }}
+          className="glass-input w-full min-h-[84px] resize-y rounded-[var(--radius-control)] p-3 text-[16px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-60"
+          style={overLimit ? { borderColor: "var(--status-error-border)" } : undefined}
         />
         {overLimit && (
           <p className="mt-1 text-[12px] text-[var(--status-error)]">
@@ -297,11 +299,7 @@ export function ClipboardBeamCard({
         {history.length === 0 ? (
           <p
             data-testid="clipboard-empty-hint"
-            className="rounded-[10px] px-3 py-4 text-center text-[12px] text-[var(--text-muted)]"
-            style={{
-              backgroundColor: "var(--bg-surface-2)",
-              border: "1px solid var(--border-hairline)",
-            }}
+            className="glass-tile rounded-[12px] px-3 py-4 text-center text-[12px] text-[var(--text-muted)]"
           >
             {isPaired
               ? "No clipboard items yet — beam text above."

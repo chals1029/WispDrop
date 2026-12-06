@@ -28,6 +28,7 @@ export function WispMark(props: SVGProps<SVGSVGElement>) {
       </defs>
       {/* Back translucent wisp veil */}
       <path
+        className="wisp-mark-veil"
         d="M13.6 2.3C10.1 5.2 6.8 7.5 6.8 11.1C6.8 14.3 10.6 15.6 10.6 18.4C10.6 19.7 9.9 20.8 9.2 21.7C13.1 19.2 17.2 16.4 17.2 12.6C17.2 9.4 13.7 8.1 13.7 5.2C13.7 4.1 14.1 3.1 14.8 2.3C14.4 2.2 14 2.2 13.6 2.3Z"
         fill={`url(#${veilGrad})`}
       />

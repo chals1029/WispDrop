@@ -41,6 +41,24 @@ function setup(inbound = async () => {}) {
 }
 const pairing = { room: "ABC234", masterKey: new Uint8Array(32) };
 
+it.each([
+  { preface: undefined, error: "Peer disconnected during handshake" },
+  { preface: new Uint8Array(31), error: "Invalid peer preface" },
+])("reports $error when the peer does not send a valid handshake preface", async ({ preface, error }) => {
+  const { session, events, packets, transport, disconnected } = setup();
+  session.start("initiator", pairing);
+  events.push({ type: "ready" });
+  events.push(answer);
+  await vi.waitFor(() => expect(transport.send).toHaveBeenCalledOnce());
+
+  if (preface) packets.push(preface);
+  else packets.end();
+
+  await vi.waitFor(() => expect(session.state).toMatchObject({ status: "offline", error }));
+  expect(disconnected).toHaveBeenCalledWith(new Error(error));
+  expect(transport.send).toHaveBeenCalledOnce();
+});
+
 it("sends SDP before its local ICE and buffers remote ICE until remote SDP", async () => {
   const { session, events, packets, actions, send, close } = setup();
   session.start("initiator", pairing);

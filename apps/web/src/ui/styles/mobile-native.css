@@ -45,7 +45,8 @@ a,
   outline-offset: 2px;
 }
 
-/* Monochrome interactive controls & press feedback */
+/* Monochrome interactive controls & tactile press feedback
+   (Keep color/background instant so dark<->light theme switches never mid-fade) */
 .pressable {
   transition:
     transform var(--dur-press) var(--ease-out),
@@ -57,17 +58,34 @@ a,
 }
 
 .btn-primary {
+  position: relative;
+  overflow: hidden;
   background: var(--btn-primary-bg);
   color: var(--btn-primary-fg);
   border: 1px solid transparent;
   border-radius: var(--radius-control);
+  box-shadow: var(--btn-primary-shadow);
   min-height: 44px;
   cursor: pointer;
+}
+
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  pointer-events: none;
+  background: var(--btn-sweep-sheen);
+  opacity: 0;
+  transform: translate3d(-135%, 0, 0) skewX(-22deg);
+  transition:
+    transform 460ms var(--ease-out),
+    opacity 180ms ease;
 }
 
 .btn-primary:disabled {
   opacity: 0.42;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .btn-secondary {
@@ -75,6 +93,7 @@ a,
   color: var(--btn-secondary-fg);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-control);
+  box-shadow: var(--btn-secondary-shadow);
   min-height: 44px;
   cursor: pointer;
 }
@@ -82,6 +101,7 @@ a,
 .btn-secondary:disabled {
   opacity: 0.42;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .btn-ghost {
@@ -102,10 +122,22 @@ a,
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
     background: var(--btn-primary-hover);
+    transform: translate3d(0, -1px, 0);
+  }
+  .btn-primary:hover:not(:disabled)::after {
+    opacity: 1;
+    transform: translate3d(135%, 0, 0) skewX(-22deg);
+  }
+  .btn-primary:active:not(:disabled) {
+    transform: scale(0.97);
   }
   .btn-secondary:hover:not(:disabled) {
     background: var(--btn-secondary-hover);
     border-color: var(--border-strong);
+    transform: translate3d(0, -1px, 0);
+  }
+  .btn-secondary:active:not(:disabled) {
+    transform: scale(0.97);
   }
   .btn-ghost:hover:not(:disabled) {
     background: var(--btn-secondary-bg);
@@ -119,28 +151,431 @@ a,
   overscroll-behavior: contain;
 }
 
-/* Subtle stage swap transition */
+/* ============================================================================
+   Living Ambient Wisp Caustic Backdrop (GPU Composite-Only: transform only)
+   ============================================================================ */
+.wisp-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  contain: strict;
+}
+
+.wisp-orb {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.wisp-orb-1 {
+  top: -14%;
+  left: -8%;
+  width: 62vw;
+  height: 58vh;
+  min-width: 420px;
+  min-height: 360px;
+  background: var(--wisp-orb-1);
+  animation: wisp-drift-1 22s ease-in-out infinite alternate;
+}
+
+.wisp-orb-2 {
+  top: -6%;
+  right: -12%;
+  width: 58vw;
+  height: 56vh;
+  min-width: 380px;
+  min-height: 340px;
+  background: var(--wisp-orb-2);
+  animation: wisp-drift-2 26s ease-in-out infinite alternate;
+}
+
+.wisp-orb-3 {
+  bottom: -16%;
+  left: 22%;
+  width: 66vw;
+  height: 52vh;
+  min-width: 440px;
+  min-height: 320px;
+  background: var(--wisp-orb-3);
+  animation: wisp-drift-3 19s ease-in-out infinite alternate;
+}
+
+.wisp-orb-4 {
+  top: 34%;
+  right: 12%;
+  width: 44vw;
+  height: 44vh;
+  min-width: 320px;
+  min-height: 300px;
+  background: var(--wisp-orb-4);
+  animation: wisp-drift-4 28s ease-in-out infinite alternate;
+}
+
+.wisp-caustic-ribbon {
+  position: absolute;
+  top: -20%;
+  left: -15%;
+  width: 130%;
+  height: 140%;
+  background: var(--wisp-ribbon);
+  opacity: 0.85;
+  will-change: transform;
+  animation: wisp-ribbon-drift 24s ease-in-out infinite alternate;
+}
+
+@keyframes wisp-drift-1 {
+  0% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6%, 5%, 0) scale(1.07);
+  }
+  100% {
+    transform: translate3d(11%, -3%, 0) scale(0.96);
+  }
+}
+
+@keyframes wisp-drift-2 {
+  0% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-7%, 6%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-4%, 11%, 0) scale(0.95);
+  }
+}
+
+@keyframes wisp-drift-3 {
+  0% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-6%, -7%, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(7%, -4%, 0) scale(0.97);
+  }
+}
+
+@keyframes wisp-drift-4 {
+  0% {
+    transform: translate3d(0%, 0%, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(-8%, -5%, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(5%, 7%, 0) scale(1);
+  }
+}
+
+@keyframes wisp-ribbon-drift {
+  0% {
+    transform: translate3d(-4%, -2%, 0) rotate(-3deg) scale(1);
+  }
+  100% {
+    transform: translate3d(5%, 3%, 0) rotate(2deg) scale(1.04);
+  }
+}
+
+/* ============================================================================
+   Cursor-Tracked Specular Glass Rim Glint (Fine-Pointer Desktop Only)
+   Zero child style recalc: leaf nodes animated strictly with transform/opacity
+   ============================================================================ */
+.glass-glint-host {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glass-glint-host {
+    display: block;
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .glass-glint-rim-mask {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.25px;
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+
+  .glass-glint-rim-spot {
+    position: absolute;
+    top: -130px;
+    left: -130px;
+    width: 260px;
+    height: 260px;
+    border-radius: 9999px;
+    background: var(--glint-rim-spot);
+    opacity: 0;
+    transition: opacity 220ms var(--ease-out);
+  }
+
+  .glass-glint-fill-spot {
+    position: absolute;
+    top: -160px;
+    left: -160px;
+    width: 320px;
+    height: 320px;
+    border-radius: 9999px;
+    background: var(--glint-fill-spot);
+    opacity: 0;
+    transition: opacity 260ms var(--ease-out);
+  }
+}
+
+/* ============================================================================
+   Purposeful Motion: Staggered Entrances, Wisp Breath, QR Beacon, Beam Sheen
+   ============================================================================ */
 .stage-fade {
-  animation: wisp-stage-in var(--dur-ui) var(--ease-out);
+  animation: wisp-stage-in 240ms var(--ease-out) both;
+}
+
+.card-enter-1 {
+  animation: wisp-card-in 260ms var(--ease-out) 0ms both;
+}
+
+.card-enter-2 {
+  animation: wisp-card-in 260ms var(--ease-out) 55ms both;
+}
+
+.card-enter-3 {
+  animation: wisp-card-in 260ms var(--ease-out) 110ms both;
 }
 
 @keyframes wisp-stage-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translate3d(0, 6px, 0) scale(0.994);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
-/* Respect reduced motion */
+@keyframes wisp-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes wisp-fade-only {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Subtle ethereal breath on WispMark back veil */
+.wisp-mark-veil {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wisp-mark-breath 6.4s ease-in-out infinite alternate;
+}
+
+@keyframes wisp-mark-breath {
+  0% {
+    opacity: 0.72;
+    transform: translate3d(0, 0.35px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, -0.45px, 0) scale(1.03);
+  }
+}
+
+/* Calm luminous specular bezel rotating gently around QR plate while waiting */
+.qr-beacon-frame {
+  position: relative;
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 15px;
+  overflow: hidden;
+  background: var(--qr-bezel-bg);
+  box-shadow:
+    0 18px 40px -18px rgba(0, 0, 0, 0.52),
+    0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+:root[data-theme="light"] .qr-beacon-frame {
+  box-shadow:
+    0 18px 38px -18px rgba(10, 10, 10, 0.18),
+    0 2px 8px rgba(10, 10, 10, 0.08);
+}
+
+.qr-beacon-ring {
+  position: absolute;
+  inset: -45%;
+  pointer-events: none;
+  background: var(--qr-bezel-sweep);
+  animation: qr-beacon-spin 11s linear infinite;
+}
+
+@keyframes qr-beacon-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Active transfer liquid sheen & single crisp emerald verified pulse */
+.transfer-bar-fill {
+  position: relative;
+  overflow: hidden;
+  transition: width 150ms var(--ease-out), background-color 200ms ease;
+}
+
+.transfer-bar-active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 48%,
+    transparent 100%
+  );
+  animation: transfer-liquid-sheen 1.45s linear infinite;
+}
+
+:root[data-theme="light"] .transfer-bar-active::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.78) 48%,
+    transparent 100%
+  );
+}
+
+@keyframes transfer-liquid-sheen {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(200%, 0, 0);
+  }
+}
+
+.transfer-verified-badge {
+  position: relative;
+  animation: wisp-verified-pop 460ms var(--ease-out) 1 both;
+}
+
+@keyframes wisp-verified-pop {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.94);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Engine Drawer entrance */
+.drawer-backdrop-in {
+  animation: wisp-fade-only 180ms var(--ease-out) both;
+}
+
+.drawer-panel-in {
+  animation: wisp-drawer-in-mobile 190ms var(--ease-drawer) both;
+}
+
+@media (min-width: 640px) {
+  .drawer-panel-in {
+    animation: wisp-drawer-in-desktop 190ms var(--ease-drawer) both;
+  }
+}
+
+@keyframes wisp-drawer-in-mobile {
+  from {
+    opacity: 0.92;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes wisp-drawer-in-desktop {
+  from {
+    opacity: 0.92;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ============================================================================
+   Reduced Motion: Pause all infinite/ambient motion; keep gentle opacity fades
+   ============================================================================ */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
+  .wisp-orb,
+  .wisp-caustic-ribbon,
+  .wisp-mark-veil,
+  .qr-beacon-ring,
+  .transfer-bar-active::after,
+  .animate-pulse {
+    animation: none !important;
+  }
+
+  .glass-glint-host {
+    display: none !important;
+  }
+
+  .stage-fade,
+  .card-enter-1,
+  .card-enter-2,
+  .card-enter-3,
+  .drawer-panel-in,
+  .transfer-verified-badge {
+    animation-name: wisp-fade-only !important;
+    animation-duration: 140ms !important;
+    animation-delay: 0ms !important;
+  }
+
+  .btn-primary::after {
+    display: none;
+  }
+
+  .pressable,
+  .glass-input,
+  .transfer-bar-fill {
     transition-duration: 0.01ms !important;
   }
 }

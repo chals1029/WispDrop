@@ -81,12 +81,16 @@ export function StatusPill({ session, wasmStatus, isTransferring }: StatusPillPr
       data-testid="status-pill"
       data-session-status={session.status}
       aria-live="polite"
-      className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-medium tracking-[0.02em] shrink-0"
-      style={{
-        color: style.text,
-        backgroundColor: style.bg,
-        border: `1px solid ${style.border}`,
-      }}
+      className={`${tone === "neutral" ? "glass-pill" : "glass-alert rounded-full"} inline-flex items-center gap-2 px-3 py-1.5 text-[12px] font-medium tracking-[0.02em] shrink-0`}
+      style={
+        tone === "neutral"
+          ? { color: style.text }
+          : {
+              color: style.text,
+              backgroundColor: style.bg,
+              border: `1px solid ${style.border}`,
+            }
+      }
     >
       <span
         className={`h-1.5 w-1.5 rounded-full shrink-0 ${pulse ? "animate-pulse" : ""}`}

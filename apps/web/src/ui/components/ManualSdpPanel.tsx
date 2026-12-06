@@ -50,11 +50,7 @@ export function ManualSdpPanel({
   return (
     <div
       data-testid="manual-sdp-panel"
-      className="mt-3 rounded-[12px] p-3.5"
-      style={{
-        backgroundColor: "var(--bg-surface-2)",
-        border: "1px solid var(--border-hairline)",
-      }}
+      className="glass-tile stage-fade mt-3 rounded-[14px] p-3.5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-[12px] font-medium uppercase tracking-[0.05em] text-[var(--text-secondary)]">
@@ -119,11 +115,7 @@ export function ManualSdpPanel({
                   ? "Paste the peer's Offer below to generate your Answer…"
                   : "Gathering local ICE candidates…"
               }
-              className="selectable-data w-full rounded-[var(--radius-control)] p-2.5 font-mono-tabular text-[16px] leading-snug text-[var(--text-primary)]"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                border: "1px solid var(--border-hairline)",
-              }}
+              className="glass-input selectable-data w-full rounded-[var(--radius-control)] p-2.5 font-mono-tabular text-[16px] leading-snug text-[var(--text-primary)]"
             />
           </div>
 
@@ -144,11 +136,7 @@ export function ManualSdpPanel({
               autoCorrect="off"
               spellCheck={false}
               placeholder={`Paste peer SDP ${expected} JSON…`}
-              className="w-full rounded-[var(--radius-control)] p-2.5 font-mono-tabular text-[16px] leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                border: "1px solid var(--border-hairline)",
-              }}
+              className="glass-input w-full rounded-[var(--radius-control)] p-2.5 font-mono-tabular text-[16px] leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
             <button
               type="submit"

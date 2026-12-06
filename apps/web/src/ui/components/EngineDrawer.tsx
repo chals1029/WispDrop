@@ -85,11 +85,7 @@ export function EngineDrawer({
       <div
         data-testid="engine-drawer-backdrop"
         onClick={onClose}
-        className="fixed inset-0 bg-black/60"
-        style={{
-          WebkitBackdropFilter: "blur(4px)",
-          backdropFilter: "blur(4px)",
-        }}
+        className="glass-backdrop-dim drawer-backdrop-in fixed inset-0"
         aria-hidden="true"
       />
 
@@ -99,7 +95,7 @@ export function EngineDrawer({
         aria-modal="true"
         aria-labelledby="engine-drawer-title"
         data-testid="engine-drawer"
-        className="glass-elevated scroll-contain relative z-10 flex max-h-[88dvh] w-full flex-col rounded-b-none rounded-t-[20px] p-5 sm:max-h-none sm:h-full sm:w-[420px] sm:rounded-none sm:rounded-l-[20px] sm:p-6"
+        className="glass-drawer drawer-panel-in scroll-contain relative z-10 flex max-h-[88dvh] w-full flex-col rounded-b-none rounded-t-[20px] p-5 sm:max-h-none sm:h-full sm:w-[420px] sm:rounded-none sm:rounded-l-[22px] sm:p-6"
         style={{
           paddingBottom: "calc(20px + env(safe-area-inset-bottom, 0px))",
         }}
@@ -136,11 +132,7 @@ export function EngineDrawer({
             {PIPELINE_STEPS.map((item, idx) => (
               <li
                 key={item.step}
-                className="rounded-[10px] p-2.5"
-                style={{
-                  backgroundColor: "var(--bg-surface-2)",
-                  border: "1px solid var(--border-hairline)",
-                }}
+                className="glass-tile rounded-[12px] p-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -169,13 +161,7 @@ export function EngineDrawer({
         </div>
 
         {/* Zero-cloud guarantees */}
-        <div
-          className="mt-4 rounded-[10px] p-3"
-          style={{
-            backgroundColor: "var(--bg-surface-2)",
-            border: "1px solid var(--border-hairline)",
-          }}
-        >
+        <div className="glass-tile mt-4 rounded-[12px] p-3">
           <div className="flex items-center gap-2 text-[12px] font-semibold text-[var(--text-primary)]">
             <Lock className="h-3.5 w-3.5 text-[var(--status-verified)]" aria-hidden="true" />
             <span>Zero-Cloud Guarantees</span>
@@ -202,12 +188,8 @@ export function EngineDrawer({
             Live WASM Runtime
           </h3>
           <dl
-            className="mt-2 divide-y rounded-[12px] font-mono-tabular text-[12px]"
-            style={{
-              backgroundColor: "var(--bg-surface-2)",
-              border: "1px solid var(--border-hairline)",
-              borderColor: "var(--border-hairline)",
-            }}
+            className="glass-tile mt-2 divide-y rounded-[14px] font-mono-tabular text-[12px]"
+            style={{ borderColor: "var(--border-hairline)" }}
           >
             <div className="flex items-center justify-between px-3 py-2" style={{ borderColor: "var(--border-hairline)" }}>
               <dt className="text-[var(--text-muted)]">wisp-core</dt>

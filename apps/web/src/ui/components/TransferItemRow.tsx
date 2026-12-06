@@ -48,6 +48,9 @@ export function TransferItemRow({
     item.status === "transferring" ||
     item.status === "awaiting-ack";
 
+  const isStreaming =
+    item.status === "transferring" || item.status === "awaiting-ack";
+
   const barColor = isVerified
     ? "var(--status-verified)"
     : isError
@@ -68,9 +71,8 @@ export function TransferItemRow({
       data-transfer-id={item.id}
       data-transfer-status={item.status}
       data-transfer-direction={item.direction}
-      className="rounded-[12px] p-3.5"
+      className="glass-tile rounded-[14px] p-3.5"
       style={{
-        backgroundColor: "var(--bg-surface-2)",
         border: isError
           ? "1px solid var(--status-error-border)"
           : isVerified
@@ -198,11 +200,11 @@ export function TransferItemRow({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={`${item.name} progress`}
-        className="mt-2.5 h-1 w-full overflow-hidden rounded-full"
+        className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full"
         style={{ backgroundColor: "var(--border-hairline)" }}
       >
         <div
-          className="h-full rounded-full transition-[width] duration-150 ease-out"
+          className={`transfer-bar-fill h-full rounded-full ${isStreaming ? "transfer-bar-active" : ""}`}
           style={{ width: `${progress}%`, backgroundColor: barColor }}
         />
       </div>
@@ -234,7 +236,7 @@ export function TransferItemRow({
 
         <span
           data-testid="transfer-chunk-counter"
-          className="ml-auto rounded-md px-2 py-0.5 text-[11px]"
+          className={`ml-auto rounded-md px-2 py-0.5 text-[11px] ${isVerified ? "transfer-verified-badge" : ""}`}
           style={
             isVerified
               ? {

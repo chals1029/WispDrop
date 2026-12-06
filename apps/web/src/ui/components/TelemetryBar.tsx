@@ -1,6 +1,8 @@
 import type { SessionStatus } from "../../application/BeamSessionUseCase";
 import type { PipelineTelemetry } from "../../application/TelemetryTracker";
 import { formatLz4, formatRoute } from "../format";
+import { useGlassGlint } from "../hooks/useGlassGlint";
+import { GlassGlint } from "./GlassGlint";
 
 type TelemetryBarProps = {
   telemetry: PipelineTelemetry;
@@ -8,6 +10,7 @@ type TelemetryBarProps = {
 };
 
 export function TelemetryBar({ telemetry, sessionStatus }: TelemetryBarProps) {
+  const { containerRef, rimRef, fillRef } = useGlassGlint<HTMLElement>();
   const wasmBadge =
     telemetry.wasmStatus === "ready"
       ? { label: "WASM Ready", dot: "var(--status-verified)", text: "var(--status-verified)", pulse: false }
@@ -29,10 +32,12 @@ export function TelemetryBar({ telemetry, sessionStatus }: TelemetryBarProps) {
 
   return (
     <section
+      ref={containerRef}
       data-testid="telemetry-bar"
-      className="glass-surface p-5"
+      className="glass-surface card-enter-3 p-5"
       aria-labelledby="telemetry-heading"
     >
+      <GlassGlint rimRef={rimRef} fillRef={fillRef} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
           id="telemetry-heading"
@@ -54,13 +59,7 @@ export function TelemetryBar({ telemetry, sessionStatus }: TelemetryBarProps) {
         </span>
       </div>
 
-      <dl
-        className="mt-3.5 grid grid-cols-2 overflow-hidden rounded-[12px]"
-        style={{
-          backgroundColor: "var(--bg-surface-2)",
-          border: "1px solid var(--border-hairline)",
-        }}
-      >
+      <dl className="glass-tile mt-3.5 grid grid-cols-2 overflow-hidden rounded-[14px]">
         <div className="p-3" style={{ borderRight: "1px solid var(--border-hairline)", borderBottom: "1px solid var(--border-hairline)" }}>
           <dt className="text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--text-muted)]">
             Throughput

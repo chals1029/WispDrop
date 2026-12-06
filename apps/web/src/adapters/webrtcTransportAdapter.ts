@@ -3,6 +3,8 @@ import type { Candidate, IceRoute, Role, Sdp, TransportPort } from "./ports";
 
 export const LOW_WATER = 262_144;
 const HIGH_WATER = 1_048_576;
+const MAX_INBOUND_BYTES = 2 * 1024 * 1024;
+const MAX_INBOUND_PACKETS = 2048;
 const LABEL = "wisp-v1";
 const DATA_FORMAT = /^m=application\s+\S+\s+\S+\s+(?:webrtc-datachannel|\d+)(?:\s|$)/i;
 
@@ -56,10 +58,12 @@ function classify(first?: string, second?: string): IceRoute {
 }
 
 export class WebRtcTransportAdapter implements TransportPort {
-  readonly packets = new AsyncQueue<Uint8Array>(2 * 1024 * 1024);
+  readonly packets = new AsyncQueue<Uint8Array>(MAX_INBOUND_BYTES);
   private readonly pc: RTCPeerConnection;
   private readonly lifecycle = new AbortController();
   private channel?: RTCDataChannel;
+  private pendingBytes = 0;
+  private pendingPackets = 0;
 
   get closed() { return this.lifecycle.signal; }
 
@@ -84,11 +88,36 @@ export class WebRtcTransportAdapter implements TransportPort {
     this.channel = channel;
     channel.binaryType = "arraybuffer";
     channel.bufferedAmountLowThreshold = LOW_WATER;
+    const invalidPacket = "Invalid or overflowing DataChannel packets";
+    let inboundTail = Promise.resolve();
     channel.addEventListener("message", ({ data }) => {
-      if (!(data instanceof ArrayBuffer) || data.byteLength > this.maxPacketBytes()
-          || !this.packets.push(new Uint8Array(data), Math.max(1, data.byteLength))) {
-        this.fail("Invalid or overflowing DataChannel packets");
+      if (this.closed.aborted) return;
+      if (!(data instanceof ArrayBuffer) && !(data instanceof Blob)) {
+        this.fail(invalidPacket);
+        return;
       }
+      const size = data instanceof ArrayBuffer ? data.byteLength : data.size;
+      const charge = Math.max(1, size);
+      if (size > this.maxPacketBytes()
+          || this.packets.bufferedSize + this.pendingBytes + charge > MAX_INBOUND_BYTES
+          || this.packets.bufferedCount + this.pendingPackets + 1 > MAX_INBOUND_PACKETS) {
+        this.fail(invalidPacket);
+        return;
+      }
+      // Reserve byte + packet budget synchronously before queuing async Blob conversion.
+      this.pendingBytes += charge;
+      this.pendingPackets += 1;
+      inboundTail = inboundTail.then(async () => {
+        if (this.closed.aborted) return;
+        const buffer = data instanceof ArrayBuffer ? data : await data.arrayBuffer();
+        if (this.closed.aborted) return;
+        this.pendingBytes = Math.max(0, this.pendingBytes - charge);
+        this.pendingPackets = Math.max(0, this.pendingPackets - 1);
+        if (buffer.byteLength > this.maxPacketBytes()
+            || !this.packets.push(new Uint8Array(buffer), Math.max(1, buffer.byteLength))) {
+          this.fail(invalidPacket);
+        }
+      }).catch(() => this.fail(invalidPacket));
     });
     channel.addEventListener("open", () => this.pc.dispatchEvent(new Event("wisp-open")));
     channel.addEventListener("error", () => this.fail("DataChannel error"));
@@ -98,6 +127,8 @@ export class WebRtcTransportAdapter implements TransportPort {
 
   private fail(message: string) {
     if (this.lifecycle.signal.aborted) return;
+    this.pendingBytes = 0;
+    this.pendingPackets = 0;
     const error = new Error(message);
     this.packets.end(error);
     this.lifecycle.abort(error);

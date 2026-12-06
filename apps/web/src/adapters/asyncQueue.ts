@@ -7,6 +7,9 @@ export class AsyncQueue<T> implements AsyncIterableIterator<T> {
 
   constructor(private readonly capacity: number) {}
 
+  get bufferedSize(): number { return this.size; }
+  get bufferedCount(): number { return this.items.length; }
+
   push(value: T, size = 1): boolean {
     if (this.ended) return false;
     if (this.waiting) {

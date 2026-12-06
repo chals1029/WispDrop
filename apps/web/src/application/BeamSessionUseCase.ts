@@ -230,7 +230,8 @@ export class BeamSessionUseCase {
     const fingerprints = transport.dtlsFingerprints();
     await transport.send(preface, timeout);
     const remote = await abortable(packets.next(), timeout);
-    if (remote.done || remote.value.length !== 32) throw new Error("Invalid peer preface");
+    if (remote.done) throw new Error("Peer disconnected during handshake");
+    if (remote.value.length !== 32) throw new Error("Invalid peer preface");
     const pending = this.pending;
     if (!pending) throw new Error("Pairing key is no longer available");
     const initiator = role === "initiator";

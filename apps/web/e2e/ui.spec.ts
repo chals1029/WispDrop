@@ -13,7 +13,7 @@ async function waitWasmReady(page: Page) {
 
 async function waitPaired(page: Page) {
   await expect(page.getByTestId("status-pill")).toHaveAttribute("data-session-status", "paired");
-  await expect(page.getByTestId("telemetry-route")).toHaveText("Host LAN");
+  await expect(page.getByTestId("telemetry-route")).toHaveText(/^(Host LAN|PRFLX P2P)$/);
 }
 
 async function assertNoHorizontalOverflow(page: Page) {
@@ -193,6 +193,7 @@ test("pairs via manual SDP fallback in the UI when signaling relay is unreachabl
   await offerPage.goto("/");
   await waitWasmReady(offerPage);
   await expect(offerPage.getByTestId("status-pill")).toHaveAttribute("data-session-status", "offline");
+  await expect(offerPage.getByTestId("reconnect-button")).toBeVisible();
   const pairLink = (await offerPage.getByTestId("qr-plate").getAttribute("data-pair-link"))!;
 
   await answerPage.goto(pairLink);

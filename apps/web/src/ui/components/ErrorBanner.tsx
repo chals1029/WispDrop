@@ -47,7 +47,7 @@ export function ErrorBanner({
       role="alert"
       aria-live="assertive"
       data-testid="error-banner"
-      className="rounded-[var(--radius-card)] p-4"
+      className="glass-alert stage-fade rounded-[var(--radius-card)] p-4"
       style={{
         backgroundColor: "var(--status-error-bg)",
         border: "1px solid var(--status-error-border)",
@@ -98,7 +98,7 @@ export function ErrorBanner({
               Reload Page
             </button>
           )}
-          {isOffline && (
+          {isOffline && session.canUseManual && (
             <button
               type="button"
               onClick={onReconnect}
@@ -125,7 +125,9 @@ export function ErrorBanner({
               type="button"
               onClick={onNewPairing}
               data-testid="new-pairing-button"
-              className="btn-secondary pressable inline-flex items-center gap-2 px-3.5 text-[13px] font-medium"
+              className={`${
+                isOffline && session.canUseManual ? "btn-secondary" : "btn-primary"
+              } pressable inline-flex items-center gap-2 px-3.5 text-[13px] font-medium`}
             >
               New Pairing
             </button>

@@ -1,5 +1,7 @@
 import type { SessionStatus } from "../../application/BeamSessionUseCase";
 import type { TransferItem } from "../../application/FileTransferUseCase";
+import { useGlassGlint } from "../hooks/useGlassGlint";
+import { GlassGlint } from "./GlassGlint";
 import { TransferItemRow } from "./TransferItemRow";
 
 type TransferQueueProps = {
@@ -23,8 +25,15 @@ export function TransferQueue({
   onClear,
   onCopy,
 }: TransferQueueProps) {
+  const { containerRef, rimRef, fillRef } = useGlassGlint<HTMLElement>();
+
   return (
-    <section className="glass-surface p-4 sm:p-5" aria-label="Transfer queue">
+    <section
+      ref={containerRef}
+      className="glass-surface card-enter-2 p-4 sm:p-5"
+      aria-label="Transfer queue"
+    >
+      <GlassGlint rimRef={rimRef} fillRef={fillRef} />
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
           Transfer Queue
@@ -37,11 +46,7 @@ export function TransferQueue({
       {transfers.length === 0 ? (
         <p
           data-testid="empty-queue-hint"
-          className="mt-3 rounded-[10px] px-3.5 py-5 text-center text-[13px] text-[var(--text-muted)]"
-          style={{
-            backgroundColor: "var(--bg-surface-2)",
-            border: "1px solid var(--border-hairline)",
-          }}
+          className="glass-tile mt-3 rounded-[12px] px-3.5 py-5 text-center text-[13px] text-[var(--text-muted)]"
         >
           No transfers yet — select or drop files above to stream.
         </p>
