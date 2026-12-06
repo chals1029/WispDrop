@@ -123,7 +123,7 @@ npm --prefix apps/web run test:e2e
 
 ## AI Tool Disclosure
 
-AI coding assistants (**Google Antigravity / Gemini** and **OpenAI Codex**) assisted with architecture design, Rust/WASM protocol implementation, UI engineering, test authoring, and automated security review. All protocol invariants, builds, and browser WebRTC tests were verified locally via `cargo test --workspace --locked`, `npm --prefix apps/web run test:unit`, `npm --prefix apps/web run build`, and `npm --prefix apps/web run test:e2e`.
+AI coding assistants (**Google Antigravity / Gemini**, **OpenAI Codex**, and **Cursor Pro** for debugging, backup agent workflow, and release gatekeeping) assisted with architecture design, Rust/WASM protocol implementation, UI engineering, test authoring, and automated security review. All protocol invariants, builds, and browser WebRTC tests were verified locally via `cargo test --workspace --locked`, `npm --prefix apps/web run test:unit`, `npm --prefix apps/web run build`, and `npm --prefix apps/web run test:e2e`.
 
 ---
 
