@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
@@ -50,6 +50,22 @@ test("drives the full WispDrop UI across desktop and 390px mobile viewports and 
 
   await sender.screenshot({ path: path.join(verifyDir, "desktop-dark-unpaired.png") });
 
+  // Open QR scanner modal via Scan QR, verify Escape closes cleanly & restores focus
+  await expect(sender.getByTestId("scan-qr-button")).toBeVisible();
+  await sender.getByTestId("scan-qr-button").click();
+  await expect(sender.getByTestId("qr-scanner-modal")).toBeVisible();
+  await sender.keyboard.press("Escape");
+  await expect(sender.getByTestId("qr-scanner-modal")).toBeHidden();
+  await expect(sender.getByTestId("scan-qr-button")).toBeFocused();
+
+  // Re-open QR scanner: headless Chromium reports camera unavailable -> "Paste Pair Link Instead" focuses join-input
+  await sender.getByTestId("scan-qr-button").click();
+  await expect(sender.getByTestId("qr-scanner-modal")).toBeVisible();
+  await expect(sender.getByTestId("paste-link-instead-button")).toBeVisible();
+  await sender.getByTestId("paste-link-instead-button").click();
+  await expect(sender.getByTestId("qr-scanner-modal")).toBeHidden();
+  await expect(sender.getByTestId("join-input")).toBeFocused();
+
   // Open Engine drawer, inspect, capture screenshot, then close with Escape
   await sender.getByTestId("engine-button").click();
   await expect(sender.getByTestId("engine-drawer")).toBeVisible();
@@ -77,6 +93,13 @@ test("drives the full WispDrop UI across desktop and 390px mobile viewports and 
   await assertNoHorizontalOverflow(sender);
   await sender.screenshot({ path: path.join(verifyDir, "mobile-dark-390.png") });
 
+  // Open & close QR scanner modal at 390x844 Dark with zero overflow
+  await sender.getByTestId("scan-qr-button").click();
+  await expect(sender.getByTestId("qr-scanner-modal")).toBeVisible();
+  await assertNoHorizontalOverflow(sender);
+  await sender.keyboard.press("Escape");
+  await expect(sender.getByTestId("qr-scanner-modal")).toBeHidden();
+
   // Verify input >= 16px and interactive targets >= 44px on mobile
   const mobileMetrics = await sender.evaluate(() => {
     const input = document.querySelector<HTMLElement>('[data-testid="join-input"]');
@@ -97,6 +120,13 @@ test("drives the full WispDrop UI across desktop and 390px mobile viewports and 
   await sender.getByTestId("theme-toggle").click();
   await assertNoHorizontalOverflow(sender);
   await sender.screenshot({ path: path.join(verifyDir, "mobile-light-390.png") });
+
+  // Open & close QR scanner modal at 390x844 Light with zero overflow
+  await sender.getByTestId("scan-qr-button").click();
+  await expect(sender.getByTestId("qr-scanner-modal")).toBeVisible();
+  await assertNoHorizontalOverflow(sender);
+  await sender.keyboard.press("Escape");
+  await expect(sender.getByTestId("qr-scanner-modal")).toBeHidden();
 
   // Restore desktop dark on sender before pairing
   await sender.getByTestId("theme-toggle").click();
@@ -147,6 +177,73 @@ test("drives the full WispDrop UI across desktop and 390px mobile viewports and 
   }
   expect(Buffer.concat(downloadedChunks).equals(payload)).toBe(true);
 
+  // Queue a multi-file folder via folder-input -> streams verified .zip over WebRTC + Rust/WASM
+  const folderRoot = path.join(verifyDir, "tmp-folder-e2e");
+  const packDir = path.join(folderRoot, "beam-pack");
+  const alphaContent = "WispDrop folder archive alpha 2026 — verified P2P";
+  const betaContent = "Nested verified folder payload beta — zero cloud";
+  rmSync(folderRoot, { recursive: true, force: true });
+  mkdirSync(path.join(packDir, "nested"), { recursive: true });
+  writeFileSync(path.join(packDir, "alpha.txt"), alphaContent, "utf8");
+  writeFileSync(path.join(packDir, "nested", "beta.txt"), betaContent, "utf8");
+
+  try {
+    await expect(sender.getByTestId("select-folder-button")).toBeVisible();
+    await sender.getByTestId("folder-input").setInputFiles(packDir);
+
+    const senderZipRow = sender.getByTestId("transfer-row").filter({ hasText: "beam-pack.zip" });
+    const receiverZipRow = receiver.getByTestId("transfer-row").filter({ hasText: "beam-pack.zip" });
+
+    await expect(receiverZipRow).toHaveAttribute("data-transfer-status", "offered");
+    await receiverZipRow.getByTestId("accept-transfer-button").click();
+
+    await expect(senderZipRow).toHaveAttribute("data-transfer-status", "verified");
+    await expect(receiverZipRow).toHaveAttribute("data-transfer-status", "verified");
+
+    const [zipDownload] = await Promise.all([
+      receiver.waitForEvent("download"),
+      receiverZipRow.getByTestId("save-transfer-button").click(),
+    ]);
+    const zipChunks: Buffer[] = [];
+    for await (const chunk of await zipDownload.createReadStream()) {
+      zipChunks.push(chunk as Buffer);
+    }
+    const zipBytes = Buffer.concat(zipChunks);
+    // Parse EOCD -> Central Directory -> Local Headers to assert exact member set & payloads
+    const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
+    const eocdOffset = zipBytes.length - 22;
+    expect(view.getUint32(eocdOffset, true)).toBe(0x06054b50);
+    const entryCount = view.getUint16(eocdOffset + 10, true);
+    const centralOffset = view.getUint32(eocdOffset + 16, true);
+    expect(entryCount).toBe(2);
+
+    const parsedMembers = new Map<string, string>();
+    let cdPos = centralOffset;
+    for (let i = 0; i < entryCount; i++) {
+      expect(view.getUint32(cdPos, true)).toBe(0x02014b50);
+      const nameLen = view.getUint16(cdPos + 28, true);
+      const extraLen = view.getUint16(cdPos + 30, true);
+      const commentLen = view.getUint16(cdPos + 32, true);
+      const uncompressedSize = view.getUint32(cdPos + 24, true);
+      const localOffset = view.getUint32(cdPos + 42, true);
+      const memberName = zipBytes.subarray(cdPos + 46, cdPos + 46 + nameLen).toString("utf8");
+
+      expect(view.getUint32(localOffset, true)).toBe(0x04034b50);
+      const localNameLen = view.getUint16(localOffset + 26, true);
+      const localExtraLen = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+      const memberContent = zipBytes.subarray(dataStart, dataStart + uncompressedSize).toString("utf8");
+      parsedMembers.set(memberName, memberContent);
+      cdPos += 46 + nameLen + extraLen + commentLen;
+    }
+
+    expect([...parsedMembers.keys()].sort()).toEqual(["alpha.txt", "nested/beta.txt"]);
+    expect(parsedMembers.get("alpha.txt")).toBe(alphaContent);
+    expect(parsedMembers.get("nested/beta.txt")).toBe(betaContent);
+  } finally {
+    rmSync(folderRoot, { recursive: true, force: true });
+  }
+
   // Bidirectional clipboard beam
   await sender.getByTestId("clipboard-input").fill("WispDrop E2E verified clipboard 𠮷");
   await sender.getByTestId("beam-text-button").click();
@@ -171,7 +268,9 @@ test("drives the full WispDrop UI across desktop and 390px mobile viewports and 
   await sender.setViewportSize({ width: 1440, height: 900 });
   await sender.getByTestId("disconnect-button").click();
   await expect(sender.getByTestId("pairing-card")).toBeVisible();
-  await expect(sender.getByTestId("transfer-row")).toHaveAttribute("data-transfer-status", "verified");
+  await expect(sender.getByTestId("transfer-row")).toHaveCount(2);
+  await expect(sender.getByTestId("transfer-row").first()).toHaveAttribute("data-transfer-status", "verified");
+  await expect(sender.getByTestId("transfer-row").nth(1)).toHaveAttribute("data-transfer-status", "verified");
   await sender.getByTestId("generate-qr-button").click();
   await expect(sender.getByTestId("qr-plate")).toHaveAttribute("data-pair-link", /#r=[A-Z2-7]{6}&k=/);
 

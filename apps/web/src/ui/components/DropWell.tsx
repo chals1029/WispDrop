@@ -1,5 +1,5 @@
-import { FileUp, Plus, Unplug, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { FileUp, FolderUp, Loader2, Plus, Unplug, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { SessionState } from "../../application/BeamSessionUseCase";
 import { formatRoute } from "../format";
 import { useGlassGlint } from "../hooks/useGlassGlint";
@@ -8,6 +8,8 @@ import { GlassGlint } from "./GlassGlint";
 type DropWellProps = {
   session: SessionState;
   onQueueFiles: (files: Iterable<File>) => Promise<boolean>;
+  onQueueFolder: (files: Iterable<File>) => Promise<boolean>;
+  onDropTransfer: (dataTransfer: DataTransfer) => Promise<boolean>;
   onDisconnect: () => void;
   onNewPairing: () => void;
 };
@@ -15,18 +17,47 @@ type DropWellProps = {
 export function DropWell({
   session,
   onQueueFiles,
+  onQueueFolder,
+  onDropTransfer,
   onDisconnect,
   onNewPairing,
 }: DropWellProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const bundlingRef = useRef(false);
   const [dragging, setDragging] = useState(false);
+  const [bundling, setBundling] = useState(false);
   const { containerRef, rimRef, fillRef } = useGlassGlint<HTMLElement>();
 
   const isPaired = session.status === "paired";
 
+  useEffect(() => {
+    const el = folderInputRef.current;
+    if (!el) return;
+    el.webkitdirectory = true;
+    el.setAttribute("webkitdirectory", "");
+    el.setAttribute("directory", "");
+  }, []);
+
+  const runBundled = (task: () => Promise<boolean>) => {
+    if (!isPaired || bundlingRef.current) return;
+    bundlingRef.current = true;
+    setBundling(true);
+    void task().finally(() => {
+      bundlingRef.current = false;
+      setBundling(false);
+    });
+  };
+
   const handleFiles = (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0 || !isPaired) return;
+    if (!fileList || fileList.length === 0 || !isPaired || bundlingRef.current) return;
     void onQueueFiles(Array.from(fileList));
+  };
+
+  const handleFolder = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    runBundled(() => onQueueFolder(files));
   };
 
   const routeLabel = isPaired
@@ -82,8 +113,9 @@ export function DropWell({
 
       <div
         data-testid="drop-well"
+        aria-busy={bundling}
         onDragOver={e => {
-          if (!isPaired) return;
+          if (!isPaired || bundlingRef.current) return;
           e.preventDefault();
           setDragging(true);
         }}
@@ -91,7 +123,8 @@ export function DropWell({
         onDrop={e => {
           e.preventDefault();
           setDragging(false);
-          handleFiles(e.dataTransfer.files);
+          if (!isPaired || bundlingRef.current) return;
+          runBundled(() => onDropTransfer(e.dataTransfer));
         }}
         className="glass-tile mt-4 flex min-h-[176px] flex-col items-center justify-center rounded-[14px] px-4 py-6 text-center transition-[border-color,opacity,transform] duration-150"
         style={{
@@ -106,7 +139,7 @@ export function DropWell({
           ref={inputRef}
           type="file"
           multiple
-          disabled={!isPaired}
+          disabled={!isPaired || bundling}
           data-testid="file-input"
           aria-label="Select files to beam"
           className="sr-only"
@@ -115,9 +148,24 @@ export function DropWell({
             e.target.value = "";
           }}
         />
+        <input
+          ref={folderInputRef}
+          type="file"
+          multiple
+          disabled={!isPaired || bundling}
+          data-testid="folder-input"
+          aria-label="Select folder to beam as ZIP"
+          className="sr-only"
+          onChange={e => {
+            handleFolder(e.target.files);
+            e.target.value = "";
+          }}
+        />
 
         <div className="glass-orb flex h-11 w-11 items-center justify-center rounded-full">
-          {dragging ? (
+          {bundling ? (
+            <Loader2 className="h-5 w-5 animate-spin text-[var(--text-primary)]" aria-hidden="true" />
+          ) : dragging ? (
             <Upload className="h-5 w-5 text-[var(--text-primary)]" aria-hidden="true" />
           ) : (
             <FileUp className="h-5 w-5 text-[var(--text-secondary)]" aria-hidden="true" />
@@ -125,25 +173,39 @@ export function DropWell({
         </div>
 
         <p className="mt-3 text-[14px] font-medium text-[var(--text-primary)]">
-          {dragging
-            ? "Release to beam via Rust/WASM"
-            : isPaired
-              ? "Drop files here to stream P2P"
-              : "Reconnect or start a new pairing to send files"}
+          {bundling
+            ? "Bundling folder archive…"
+            : dragging
+              ? "Release to beam via Rust/WASM"
+              : isPaired
+                ? "Drop files or folders to stream P2P"
+                : "Reconnect or start a new pairing to send files"}
         </p>
         <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-          Chunked · LZ4 compressed · AES-256-GCM sealed · SHA-256 verified
+          Folders bundle as streaming .zip · LZ4 compressed · AES-256-GCM sealed · SHA-256 verified
         </p>
 
-        <button
-          type="button"
-          disabled={!isPaired}
-          onClick={() => inputRef.current?.click()}
-          data-testid="select-files-button"
-          className="btn-primary pressable mt-4 inline-flex items-center gap-2 px-5 text-[14px] font-medium"
-        >
-          Select Files
-        </button>
+        <div className="mt-4 flex w-full max-w-[340px] flex-col items-stretch justify-center gap-2 min-[420px]:w-auto min-[420px]:max-w-none min-[420px]:flex-row min-[420px]:items-center">
+          <button
+            type="button"
+            disabled={!isPaired || bundling}
+            onClick={() => inputRef.current?.click()}
+            data-testid="select-files-button"
+            className="btn-primary pressable inline-flex items-center justify-center gap-2 whitespace-nowrap px-5 text-[14px] font-medium"
+          >
+            Select Files
+          </button>
+          <button
+            type="button"
+            disabled={!isPaired || bundling}
+            onClick={() => folderInputRef.current?.click()}
+            data-testid="select-folder-button"
+            className="btn-secondary pressable inline-flex items-center justify-center gap-2 whitespace-nowrap px-4 text-[14px] font-medium"
+          >
+            <FolderUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{bundling ? "Bundling…" : "Select Folder"}</span>
+          </button>
+        </div>
       </div>
     </section>
   );

@@ -71,6 +71,8 @@ export function WispDropApp({ controller }: { controller: WispDropController }) 
                 <DropWell
                   session={controller.session}
                   onQueueFiles={controller.queueFiles}
+                  onQueueFolder={controller.queueFolder}
+                  onDropTransfer={controller.queueDropped}
                   onDisconnect={() => {
                     setManualExpanded(false);
                     void controller.disconnect();
@@ -82,9 +84,12 @@ export function WispDropApp({ controller }: { controller: WispDropController }) 
                   session={controller.session}
                   pairLink={controller.pairLink}
                   manualExpanded={manualExpanded || controller.session.mode === "manual"}
+                  qrScannerSupported={controller.qrScannerSupported}
                   onToggleManual={() => setManualExpanded(prev => !prev)}
                   onCopyPairLink={controller.copyPairLink}
                   onJoin={controller.join}
+                  onStartQrScan={controller.startQrScan}
+                  onParseAndJoinScanned={controller.parseAndJoinScanned}
                   onCancelConnecting={handleNewPairing}
                   onNewPairing={handleNewPairing}
                   onUseManual={controller.useManual}

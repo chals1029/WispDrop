@@ -86,3 +86,15 @@ export interface ClipboardPort {
   readText(): Promise<string>;
   writeText(text: string): Promise<void>;
 }
+export interface QrScanSession {
+  stop(): void;
+}
+export interface QrScannerPort {
+  isSupported(): boolean;
+  /** Resolves with a stop handle while permission is pending. Camera failures go to onError. */
+  start(
+    video: HTMLVideoElement,
+    onCode: (rawText: string) => void,
+    onError: (error: Error) => void,
+  ): Promise<QrScanSession>;
+}

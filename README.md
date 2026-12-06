@@ -20,8 +20,8 @@
 - **Channel-Bound E2E Cryptography:** HKDF-SHA256 binds the room ID, both peers' 32-byte random prefaces, and both peers' SDP DTLS SHA-256 fingerprints into directional **AES-256-GCM** keys with high-bit-disjoint 96-bit nonces (`prefix[4] || seq:u64be`).
 - **Adaptive LZ4 Compression:** Pure-Rust `lz4_flex` compresses chunks automatically only when output is `<95%` of raw size, skipping incompressible media/archives with zero bloat.
 - **Per-Chunk & Whole-File SHA-256 Verification:** Every frame carries its AAD-bound 55-byte binary header and chunk SHA-256 digest; whole-file SHA-256 is verified before local sink commit and `VERIFY_ACK`.
-- **Credit-Gated WebRTC Flow Control + Manual SDP Fallback:** Streams directly over an ordered `RTCDataChannel` with `256 KiB` low-water / `1 MiB` high-water backpressure, 16-chunk credit windows, and an offline copy/paste SDP fallback if the signaling relay is unreachable.
-- **Liquid Glass PWA:** Monochrome Obsidian Dark & Alabaster Light Wisp interface with instant QR pairing, drag-and-drop file queue, bidirectional live clipboard beam, and real-time Rust/WASM pipeline telemetry (`~30 kB` gzipped WASM).
+- **Credit-Gated WebRTC Flow Control + Folder Streaming + Manual SDP Fallback:** Streams individual files or whole folders (auto-bundled on the fly as a Zip-Slip-sanitized streaming `STORE` `.zip` archive so Rust/WASM LZ4 compresses once without double-compression) directly over an ordered `RTCDataChannel` with `256 KiB` low-water / `1 MiB` high-water backpressure, 16-chunk credit windows, and an offline copy/paste SDP fallback if the signaling relay is unreachable.
+- **Liquid Glass PWA & In-App QR Scanner:** Monochrome Obsidian Dark & Alabaster Light Wisp interface with built-in camera QR scanning (`BarcodeDetector` with lazy `jsQR` fallback), drag-and-drop file & folder queue, bidirectional live clipboard beam, and real-time Rust/WASM pipeline telemetry (`~30 kB` gzipped WASM).
 
 ---
 

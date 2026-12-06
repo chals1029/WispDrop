@@ -1,19 +1,27 @@
-import { ArrowRight, Check, ChevronDown, ChevronUp, Copy, Lock, QrCode, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Check, ChevronDown, ChevronUp, Copy, Lock, QrCode, ScanLine, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
 import type { SessionState } from "../../application/BeamSessionUseCase";
 import { formatRoomCode } from "../format";
 import { useGlassGlint } from "../hooks/useGlassGlint";
 import { GlassGlint } from "./GlassGlint";
 import { ManualSdpPanel } from "./ManualSdpPanel";
+import { QrScannerModal } from "./QrScannerModal";
 
 type PairingCardProps = {
   session: SessionState;
   pairLink?: string;
   manualExpanded: boolean;
+  qrScannerSupported: boolean;
   onToggleManual: () => void;
   onCopyPairLink: () => Promise<boolean>;
   onJoin: (input: string) => Promise<boolean>;
+  onStartQrScan: (
+    video: HTMLVideoElement,
+    onCode: (raw: string) => void,
+    onError: (msg: string) => void,
+  ) => Promise<() => void>;
+  onParseAndJoinScanned: (raw: string) => Promise<boolean>;
   onCancelConnecting: () => void;
   onNewPairing: () => void;
   onUseManual: () => Promise<boolean>;
@@ -52,9 +60,12 @@ export function PairingCard({
   session,
   pairLink,
   manualExpanded,
+  qrScannerSupported,
   onToggleManual,
   onCopyPairLink,
   onJoin,
+  onStartQrScan,
+  onParseAndJoinScanned,
   onCancelConnecting,
   onNewPairing,
   onUseManual,
@@ -64,6 +75,8 @@ export function PairingCard({
   const [joinInput, setJoinInput] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
   const [joining, setJoining] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const scanButtonRef = useRef<HTMLButtonElement>(null);
   const { containerRef, rimRef, fillRef } = useGlassGlint<HTMLElement>();
 
   useEffect(() => {
@@ -164,24 +177,39 @@ export function PairingCard({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleCopy}
-            data-testid="copy-pair-link"
-            className="btn-primary pressable mt-4 inline-flex w-full items-center justify-center gap-2 px-4 text-[14px] font-medium"
-          >
-            {copiedLink ? (
-              <>
-                <Check className="h-4 w-4" aria-hidden="true" />
-                <span>Copied Pair Link ✓</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-4 w-4" aria-hidden="true" />
-                <span>Copy Pair Link</span>
-              </>
+          <div className="mt-4 flex w-full flex-col gap-2 min-[420px]:flex-row">
+            <button
+              type="button"
+              onClick={handleCopy}
+              data-testid="copy-pair-link"
+              className="btn-primary pressable inline-flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap px-4 text-[14px] font-medium"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Copied Pair Link ✓</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Copy Pair Link</span>
+                </>
+              )}
+            </button>
+
+            {qrScannerSupported && (
+              <button
+                ref={scanButtonRef}
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                data-testid="scan-qr-button"
+                className="btn-secondary pressable inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-4 text-[14px] font-medium"
+              >
+                <ScanLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Scan QR</span>
+              </button>
             )}
-          </button>
+          </div>
         </div>
       ) : (
         <div className="glass-tile mt-5 flex flex-col items-center rounded-[14px] p-5 text-center">
@@ -189,14 +217,28 @@ export function PairingCard({
           <p className="mt-2 text-[13px] text-[var(--text-secondary)]">
             Ready to start a new encrypted pairing room.
           </p>
-          <button
-            type="button"
-            onClick={onNewPairing}
-            data-testid="generate-qr-button"
-            className="btn-primary pressable mt-3 inline-flex items-center gap-2 px-4 text-[13px] font-medium"
-          >
-            Generate Pair QR
-          </button>
+          <div className="mt-3 flex w-full flex-col justify-center gap-2 min-[420px]:w-auto min-[420px]:flex-row">
+            <button
+              type="button"
+              onClick={onNewPairing}
+              data-testid="generate-qr-button"
+              className="btn-primary pressable inline-flex items-center justify-center gap-2 whitespace-nowrap px-4 text-[13px] font-medium"
+            >
+              Generate Pair QR
+            </button>
+            {qrScannerSupported && (
+              <button
+                ref={scanButtonRef}
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                data-testid="scan-qr-button"
+                className="btn-secondary pressable inline-flex items-center justify-center gap-2 whitespace-nowrap px-4 text-[13px] font-medium"
+              >
+                <ScanLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Scan QR</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -267,6 +309,13 @@ export function PairingCard({
           />
         )}
       </div>
+      <QrScannerModal
+        open={scannerOpen && qrScannerSupported}
+        onClose={() => setScannerOpen(false)}
+        startQrScan={onStartQrScan}
+        parseAndJoinScanned={onParseAndJoinScanned}
+        triggerRef={scanButtonRef}
+      />
     </section>
   );
 }

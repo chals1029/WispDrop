@@ -541,6 +541,68 @@ a,
   }
 }
 
+/* QR Scanner Modal entrance & GPU-composited scan line */
+.modal-panel-in {
+  animation: wisp-modal-in 190ms var(--ease-drawer) both;
+}
+
+@keyframes wisp-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.qr-scan-sweep {
+  position: absolute;
+  inset: 16px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.qr-scan-track {
+  position: absolute;
+  inset: 0;
+  will-change: transform, opacity;
+  animation: qr-scan-sweep 2.4s var(--ease-in-out) infinite alternate;
+}
+
+.qr-scan-line {
+  width: 100%;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 16%,
+    rgba(255, 255, 255, 0.94) 50%,
+    rgba(255, 255, 255, 0.28) 84%,
+    transparent 100%
+  );
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.45);
+}
+
+@keyframes qr-scan-sweep {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(0, 4%, 0);
+  }
+  15% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0.45;
+    transform: translate3d(0, 96%, 0);
+  }
+}
+
 /* ============================================================================
    Reduced Motion: Pause all infinite/ambient motion; keep gentle opacity fades
    ============================================================================ */
@@ -549,9 +611,16 @@ a,
   .wisp-caustic-ribbon,
   .wisp-mark-veil,
   .qr-beacon-ring,
+  .qr-scan-track,
   .transfer-bar-active::after,
-  .animate-pulse {
+  .animate-pulse,
+  .animate-spin {
     animation: none !important;
+  }
+
+  .qr-scan-track {
+    opacity: 0.35;
+    transform: translate3d(0, 50%, 0);
   }
 
   .glass-glint-host {
@@ -563,6 +632,7 @@ a,
   .card-enter-2,
   .card-enter-3,
   .drawer-panel-in,
+  .modal-panel-in,
   .transfer-verified-badge {
     animation-name: wisp-fade-only !important;
     animation-duration: 140ms !important;
